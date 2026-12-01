@@ -25,10 +25,14 @@ public static class BuildRunner
 	/// <param name="args">The command-line arguments from <c>Main</c>.</param>
 	/// <param name="initialize">Called to initialize the build.</param>
 	/// <returns>The exit code for the build.</returns>
-	public static async Task<int> ExecuteAsync(string[] args, Action<BuildApp> initialize)
+	public static Task<int> ExecuteAsync(string[] args, Action<BuildApp> initialize) =>
+		ExecuteAsync(args, initialize, ProgramStatusWriter.CreateDefault());
+
+	internal static async Task<int> ExecuteAsync(string[] args, Action<BuildApp> initialize, ProgramStatusWriter statusWriter)
 	{
 		ArgumentNullException.ThrowIfNull(args);
 		ArgumentNullException.ThrowIfNull(initialize);
+		ArgumentNullException.ThrowIfNull(statusWriter);
 
 		var commandLineApp = new CommandLineApplication();
 
@@ -61,10 +65,6 @@ public static class BuildRunner
 
 		commandLineApp.OnExecuteAsync(async _ =>
 		{
-			var bullseyeTargets = new Targets();
-			foreach (var target in buildApp.Targets)
-				bullseyeTargets.Add(name: target.Name, description: target.Description, dependsOn: target.Dependencies, action: target.RunAsync);
-
 			var targetNames = targetsArgument.Values.WhereNotNull().ToList();
 
 			if (targetNames.Count == 0 && buildApp.Targets.Any(x => x.Name == c_defaultTarget))
@@ -105,6 +105,12 @@ public static class BuildRunner
 			}
 			else
 			{
+				using var buildStatus = BuildStatusWriter.Create(statusWriter, buildApp.Targets, targetNames, skipDependencies, parallelFlag.Value, isDisabled: showTreeFlag.Value || dryRunFlag.Value);
+
+				var bullseyeTargets = new Targets();
+				foreach (var target in buildApp.Targets)
+					bullseyeTargets.Add(name: target.Name, description: target.Description, dependsOn: target.Dependencies, action: buildStatus.WrapTarget(target));
+
 				var bullseyeArgs = targetNames.ToList();
 				if (noColorFlag.Value)
 					bullseyeArgs.Add("--no-color");
@@ -120,18 +126,27 @@ public static class BuildRunner
 					bullseyeArgs.Add("--verbose");
 				bullseyeArgs.Add("--no-extended-chars");
 
+				buildStatus.ReportBuildStarted();
 				try
 				{
 					await bullseyeTargets.RunWithoutExitingAsync(bullseyeArgs, messageOnly: IsMessageOnlyException).ConfigureAwait(false);
+					buildStatus.ReportBuildSucceeded();
 				}
 				catch (TargetFailedException)
 				{
+					buildStatus.ReportBuildFailed();
 					return 1;
 				}
 				catch (Exception exception) when (IsMessageOnlyException(exception))
 				{
+					buildStatus.ReportBuildFailed(exception.Message);
 					Console.Error.WriteLine(exception.Message);
 					return 2;
+				}
+				catch (Exception exception)
+				{
+					buildStatus.ReportBuildFailed(exception.Message);
+					throw;
 				}
 			}
 

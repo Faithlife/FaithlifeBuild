@@ -42,6 +42,10 @@
     <EmbeddedResource Include="$(FaithlifeBuildTasksOutputPath)" LogicalName="Faithlife.Build.Faithlife.Build.Tasks.dll" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Faithlife.Build.Tests" />
+  </ItemGroup>
+
   <Import Project="Faithlife.Build.targets" />
 
 </Project>

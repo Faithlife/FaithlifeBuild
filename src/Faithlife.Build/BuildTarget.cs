@@ -102,6 +102,8 @@ public sealed class BuildTarget
 		m_actions = new List<Func<Task>>();
 	}
 
+	internal bool HasActions => m_actions.Count != 0;
+
 	private readonly List<string> m_dependencies;
 	private readonly List<Func<Task>> m_actions;
 }
