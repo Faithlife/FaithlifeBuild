@@ -1,5 +1,9 @@
 # Release Notes
 
+## 5.34.0
+
+* Emit build status and target progress using the Program Status Protocol (OSC 7501).
+
 ## 5.33.2
 
 * Read solution name from build settings at execution time.
