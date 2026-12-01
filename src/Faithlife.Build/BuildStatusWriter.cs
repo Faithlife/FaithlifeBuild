@@ -76,6 +76,7 @@ internal class BuildStatusWriter : IDisposable
 		{
 			Writer = writer;
 			BuildLabel = buildLabel;
+			m_completedLock = new();
 			m_totalActionTargetCount = totalActionTargetCount;
 			m_cancelCts = new CancellationTokenSource();
 		}
@@ -88,6 +89,9 @@ internal class BuildStatusWriter : IDisposable
 			m_cancelRegistration = m_cancelCts.Token.Register(OnCanceled);
 			Console.CancelKeyPress += OnCancelKeyPress;
 			m_isSubscribedToCancel = true;
+
+			// a failed parallel build leaves per-target (id=...) error records, which the root report below doesn't replace
+			Writer.Clear();
 			Writer.ReportWorking(BuildLabel, GetProgress(0));
 		}
 
@@ -157,9 +161,13 @@ internal class BuildStatusWriter : IDisposable
 				throw;
 			}
 
-			var completedCount = Interlocked.Increment(ref m_completedActionTargetCount);
-			if (!m_cancelCts.IsCancellationRequested)
-				OnTargetCompleted(target.Name, completedCount);
+			// increment and report together so that parallel targets can't report progress out of order
+			lock (m_completedLock)
+			{
+				var completedCount = ++m_completedActionTargetCount;
+				if (!m_cancelCts.IsCancellationRequested)
+					OnTargetCompleted(target.Name, completedCount);
+			}
 		}
 
 		private void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs eventArgs)
@@ -175,6 +183,7 @@ internal class BuildStatusWriter : IDisposable
 
 		private readonly int m_totalActionTargetCount;
 		private readonly CancellationTokenSource m_cancelCts;
+		private readonly Lock m_completedLock;
 		private CancellationTokenRegistration m_cancelRegistration;
 		private bool m_isSubscribedToCancel;
 		private int m_completedActionTargetCount;

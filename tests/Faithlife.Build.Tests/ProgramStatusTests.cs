@@ -88,6 +88,7 @@ internal sealed class ProgramStatusTests
 		Assert.That(exitCode, Is.Zero);
 
 		var expected = string.Concat(
+			"\e]7501;state=clear\e\\",
 			$"\e]7501;state=working:app=faithlife-build:progress=0:msg={Encode("Building default")}\e\\",
 			$"\e]7501;state=working:app=faithlife-build:progress=0:msg={Encode("Running build")}\e\\",
 			$"\e]7501;state=working:app=faithlife-build:progress=50:msg={Encode("Running test")}\e\\",
