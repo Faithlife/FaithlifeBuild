@@ -10,8 +10,9 @@ internal class BuildStatusWriter : IDisposable
 		if (isDisabled || !writer.IsEnabled)
 			return s_disabled;
 
-		var buildLabel = $"Building {string.Join(", ", targetNames)}";
-		var totalActionTargetCount = CountPlannedActionTargets(allTargets, targetNames, skipDependencies);
+		var resolvedTargetNames = ResolveTargetNames(allTargets, targetNames);
+		var buildLabel = $"Building {string.Join(", ", resolvedTargetNames)}";
+		var totalActionTargetCount = CountPlannedActionTargets(allTargets, resolvedTargetNames, skipDependencies);
 
 		return isParallel
 			? new ParallelBuildStatusWriter(writer, buildLabel, totalActionTargetCount)
@@ -38,6 +39,28 @@ internal class BuildStatusWriter : IDisposable
 
 	protected BuildStatusWriter()
 	{
+	}
+
+	// matches Bullseye, which expands a requested name with no exact match to the only target it is a prefix of;
+	// unknown and ambiguous names are left as is for Bullseye to reject
+	private static List<string> ResolveTargetNames(IReadOnlyList<BuildTarget> allTargets, IReadOnlyList<string> requestedTargets)
+	{
+		var resolvedNames = new List<string>(requestedTargets.Count);
+
+		foreach (var requestedName in requestedTargets)
+		{
+			var exactMatch = allTargets.FirstOrDefault(x => x.Name.Equals(requestedName, StringComparison.OrdinalIgnoreCase));
+			if (exactMatch is not null)
+			{
+				resolvedNames.Add(exactMatch.Name);
+				continue;
+			}
+
+			var prefixMatches = allTargets.Where(x => x.Name.StartsWith(requestedName, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+			resolvedNames.Add(prefixMatches.Count == 1 ? prefixMatches[0].Name : requestedName);
+		}
+
+		return resolvedNames;
 	}
 
 	private static int CountPlannedActionTargets(IReadOnlyList<BuildTarget> allTargets, IReadOnlyList<string> requestedTargets, bool skipDependencies)
