@@ -31,11 +31,11 @@ internal static class PackageSigningHelper
 			Console.Error.WriteLine("Warning: SigningSettings.TrustedSigningSettings.GetAccessToken is ignored on Windows because dotnet sign uses managed identity.");
 
 		return CreateWindowsSigner([
-			"sign", "code", "trusted-signing",
+			"sign", "code", "artifact-signing",
 			"-act", "azure-cli",
-			"-tse", trustedSettings.EndpointUrl?.AbsoluteUri ?? throw new BuildException("SigningSettings.TrustedSigningSettings.EndpointUrl is required."),
-			"-tsa", trustedSettings.Account ?? throw new BuildException("SigningSettings.TrustedSigningSettings.Account is required."),
-			"-tscp", trustedSettings.CertificateProfile ?? throw new BuildException("SigningSettings.TrustedSigningSettings.CertificateProfile is required."),
+			"-ase", trustedSettings.EndpointUrl?.AbsoluteUri ?? throw new BuildException("SigningSettings.TrustedSigningSettings.EndpointUrl is required."),
+			"-asa", trustedSettings.Account ?? throw new BuildException("SigningSettings.TrustedSigningSettings.Account is required."),
+			"-ascp", trustedSettings.CertificateProfile ?? throw new BuildException("SigningSettings.TrustedSigningSettings.CertificateProfile is required."),
 			"-v", "information",
 		]);
 	}
